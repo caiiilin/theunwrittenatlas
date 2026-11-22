@@ -1,0 +1,368 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#FFF7EE">
+<title>Cape Cod Bingo</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Outfit:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+  /* Palette: FFF7EE · FBBA72 · CA5310 · 8F250C · 691E06 · 1E0802 (light mode only) */
+  :root {
+    color-scheme: light;
+    --bg: #FFF7EE;          /* cream */
+    --card: #FFF7EE;
+    --ink: #1E0802;         /* near-black brown */
+    --muted: #691E06;       /* dark rust */
+    --line: #FBBA72;        /* apricot */
+    --accent: #8F250C;      /* marked boxes */
+    --accent-ink: #FFF7EE;
+    --sea: #CA5310;         /* burnt orange: letters, free space, picker */
+    --win: #FBBA72;         /* bingo highlight */
+    --title: #8F250C;
+  }
+
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; }
+  body {
+    background: var(--bg);
+    color: var(--ink);
+    font-family: "Outfit", system-ui, sans-serif;
+    min-height: 100dvh;
+    padding: max(16px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right))
+             max(24px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
+  }
+  main { max-width: 520px; margin: 0 auto; }
+
+  h1 {
+    font-family: "Instrument Serif", serif;
+    font-weight: 400;
+    font-size: clamp(2.6rem, 13vw, 3.8rem);
+    line-height: 1.05;
+    text-align: center;
+    margin: 8px 0 4px;
+    color: var(--accent);
+    letter-spacing: -0.01em;
+  }
+  .sub {
+    text-align: center; color: var(--muted); font-weight: 600;
+    font-size: 0.8rem; letter-spacing: 0.18em; text-transform: uppercase; margin: 0 0 16px;
+  }
+
+  .players {
+    display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px;
+    background: var(--card); border: 1px solid var(--line); border-radius: 999px; padding: 4px;
+    margin-bottom: 16px;
+  }
+  .players button {
+    font: 600 0.95rem "Outfit", sans-serif; color: var(--muted);
+    background: none; border: 0; border-radius: 999px; padding: 10px 4px; cursor: pointer;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  .players button[aria-pressed="true"] { background: var(--sea); color: var(--card); }
+
+  .letters, .board { display: grid; grid-template-columns: repeat(5, 1fr); gap: 5px; }
+  .letters span {
+    font-family: "Instrument Serif", serif; font-weight: 400; text-align: center;
+    color: var(--sea); font-size: clamp(1.7rem, 8vw, 2.3rem); padding-bottom: 4px;
+  }
+
+  .cell {
+    aspect-ratio: 1;
+    display: flex; align-items: center; justify-content: center;
+    padding: 4px;
+    background: var(--card);
+    border: 1.5px solid var(--line);
+    border-radius: 10px;
+    color: var(--ink);
+    font: 600 clamp(0.6rem, 2.75vw, 0.82rem)/1.2 "Outfit", sans-serif;
+    text-align: center;
+    overflow: hidden;
+    overflow-wrap: break-word;
+    hyphens: manual;
+    cursor: pointer;
+    user-select: none;
+    transition: transform .08s ease, background .15s ease, color .15s ease;
+  }
+  .cell:active { transform: scale(0.95); }
+  .cell.marked { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+  .cell.free {
+    font-family: "Outfit", sans-serif; font-weight: 800; letter-spacing: 0.08em; font-size: clamp(0.75rem, 3.4vw, 1rem);
+    background: var(--sea); border-color: var(--sea); color: var(--card); cursor: default;
+  }
+  .cell.win { box-shadow: 0 0 0 3px var(--win); }
+
+  .banner {
+    margin: 16px 0 0; padding: 12px; border-radius: 14px; text-align: center;
+    background: var(--win); color: var(--ink);
+    font-family: "Instrument Serif", serif; font-weight: 400; font-style: italic; font-size: 2rem;
+  }
+  .banner[hidden] { display: none; }
+
+  .actions { display: flex; justify-content: center; margin-top: 18px; }
+  .actions button {
+    font: 600 0.85rem "Outfit", sans-serif; color: var(--muted);
+    background: none; border: 1.5px solid var(--line); border-radius: 999px;
+    padding: 10px 18px; cursor: pointer;
+  }
+</style>
+</head>
+<body>
+<main>
+  <h1>Cape Cod 2026</h1>
+  <p class="sub">Thanksgiving Bingo</p>
+
+  <nav class="players" id="players" aria-label="Choose your board"></nav>
+
+  <div class="letters" aria-hidden="true"><span>B</span><span>I</span><span>N</span><span>G</span><span>O</span></div>
+  <div class="board" id="board" role="grid"></div>
+
+  <p class="banner" id="banner" hidden>BINGO!</p>
+
+  <div class="actions"><button id="reset" type="button">Clear my board</button></div>
+</main>
+
+<script>
+/* ============ EDIT THESE ============ */
+// The three players. Each gets their own shuffled board.
+const PLAYERS = ["Person 1", "Person 2", "Person 3"];
+
+// Your bingo lines (need at least 24). Each board picks 24 of these.
+const LINES = [
+  "A Corrigan leaves the table early",
+  "Gossip about Kate/Meg",
+  "Drunk before 3 o'clock",
+  "Pop Pop yells at GG",
+  "Grady brings gaming setup",
+  "We lose Charlie",
+  "Fight between Keller kids and Corrigan kids",
+  "Passive aggressive comment about Cole wearing a dress",
+  "Finn annoying",
+  "Molly proposes foosball tournament",
+  "Proposed volleyball/soccer/football",
+  "Molly plans something she doesn't participate in, then plan falls apart",
+  "Comments about baby names",
+  "Politics.",
+  "GG falls asleep on couch",
+  "Uncle Brendon falls asleep on couch",
+  "Brian falls asleep on couch",
+  "Brian brings an instrument",
+  "Brian takes a nap midday",
+  "Brian has a work call",
+  "Talks about Brian fixing WiFi",
+  "Christmas music played on Friday",
+  "Comments about Aunt Mo putting up Christmas tree early",
+  "GG giggles at the misfortune of Henry",
+  "Child injured",
+  "Anime on TV",
+  "Henry's brainrot on TV",
+  "Pop Pop family lore drop",
+  "Family read around",
+  "Racism",
+  "Any non blood relative interrogated for what they do",
+  "One of us becomes responsible for babysitting",
+  "Henry eats sweets all day",
+  "Scattergories",
+  "Mom stuck doing all the cleanup while everyone else gossips and drinks",
+  "Henry asks people for phone",
+  "Pop Pop snarky remark about Jakob and Dad on Friday",
+  "Inquiries about Omama x2",
+  "Fight between Grady and Charlie",
+  "Twins hammered with college questions",
+  "Jakob hammered with college questions",
+  "People forget what college Cailin goes to",
+  "When are you graduating Cailin",
+  "Aunt Mo threatens to visit",
+  "Charlie cries over something little brother does",
+  "Charlie cries over something older brother does",
+  "GMH (?)",
+  "Jakob wins turkey trot",
+  "Jakob gloats",
+  "Molly new boyfriend reveal",
+  "Molly breakup reveal",
+  "Pizza burnt",
+  "Pizza incident is brought up",
+  "Puzzle",
+  "Big puzzle is mentioned",
+  "Somebody bails on Black Friday shopping",
+  "Grady pump fakes Black Friday shopping",
+  "Bad casserole",
+  "Brian pretends bad food is amazing",
+  "“See this is real southern food”",
+  "Brian makes offspring try bad food",
+  "Mention of the Japan trip",
+  "Molly mentions how gross Charlie is",
+  "Molly mentions that Grady is unpopular",
+  "Dad gets really annoyed and needs to take a break",
+  "Dad and Jakob have a good day on Friday",
+  "Mom suggests Dad and Jakob bring a cousin on Friday; they do not",
+  "Seafood pie",
+  "Somebody brings a dessert that goes untouched",
+  "Rhubarb pie",
+  "Cranberry sauce competition",
+  "GG mentions that Molly loves her stuffing",
+  "Dry turkey",
+  "Bagels that we brought up just disappear",
+  "Pop Pop and GG greet outside the door when we arrive",
+  "“It's all of your houses”",
+  "“Look who's finally up”",
+  "Mentions of Taylor Swift",
+  "Makes fun of Grady for showering",
+  "Charlie doesn't shower",
+  "Charlie spills food",
+  "Corrigans make a big mess",
+  "One of the twins wants to go for a drive on Thanksgiving",
+  "Maryland and Dennis shade",
+  "One of the cousins gets sick on Friday",
+  "Pop Pop formal wear at late/really early hours",
+  "Pop Pop asks Thomas what he do",
+  "Random Pop Pop swear word with emphasis",
+  "Multiple Corrigan cars even though they're bringing the white whale",
+  "Attempted movie night",
+  "Charlie sick toddler cough",
+];
+// Change this to reshuffle everyone's boards.
+const SEED = "cape-cod-2026";
+/* ==================================== */
+
+const STORE_KEY = "capecod-bingo-2026";
+
+// Deterministic shuffle so each person sees the same board on any device.
+function hash(str) {
+  let h = 1779033703 ^ str.length;
+  for (let i = 0; i < str.length; i++) {
+    h = Math.imul(h ^ str.charCodeAt(i), 3432918353);
+    h = (h << 13) | (h >>> 19);
+  }
+  return () => {
+    h = Math.imul(h ^ (h >>> 16), 2246822507);
+    h = Math.imul(h ^ (h >>> 13), 3266489909);
+    return ((h ^= h >>> 16) >>> 0) / 4294967296;
+  };
+}
+function boardFor(playerIndex) {
+  const rand = hash(SEED + "|" + playerIndex);
+  const pool = LINES.slice();
+  for (let i = pool.length - 1; i > 0; i--) {
+    const j = Math.floor(rand() * (i + 1));
+    [pool[i], pool[j]] = [pool[j], pool[i]];
+  }
+  const picks = pool.slice(0, 24);
+  picks.splice(12, 0, null); // free space in the middle
+  return picks;
+}
+
+function load() {
+  try { return JSON.parse(localStorage.getItem(STORE_KEY)) || {}; } catch { return {}; }
+}
+function save() {
+  try { localStorage.setItem(STORE_KEY, JSON.stringify(state)); } catch {}
+}
+
+const state = Object.assign({ player: 0, marks: {} }, load());
+if (state.player >= PLAYERS.length) state.player = 0;
+
+const WIN_LINES = [];
+for (let r = 0; r < 5; r++) WIN_LINES.push([0,1,2,3,4].map(c => r * 5 + c));
+for (let c = 0; c < 5; c++) WIN_LINES.push([0,1,2,3,4].map(r => r * 5 + c));
+WIN_LINES.push([0,6,12,18,24], [4,8,12,16,20]);
+
+const boardEl = document.getElementById("board");
+const playersEl = document.getElementById("players");
+const bannerEl = document.getElementById("banner");
+
+function marksFor(p) {
+  const key = SEED + "|" + p;
+  if (!state.marks[key]) state.marks[key] = [];
+  return state.marks[key];
+}
+
+function renderPlayers() {
+  playersEl.innerHTML = "";
+  PLAYERS.forEach((name, i) => {
+    const b = document.createElement("button");
+    b.type = "button";
+    b.textContent = name;
+    b.setAttribute("aria-pressed", String(i === state.player));
+    b.onclick = () => { state.player = i; save(); render(); };
+    playersEl.appendChild(b);
+  });
+}
+
+function renderBoard() {
+  const cells = boardFor(state.player);
+  const marks = new Set(marksFor(state.player));
+  marks.add(12);
+  const winning = new Set();
+  let bingos = 0;
+  WIN_LINES.forEach(line => {
+    if (line.every(i => marks.has(i))) { bingos++; line.forEach(i => winning.add(i)); }
+  });
+
+  boardEl.innerHTML = "";
+  cells.forEach((text, i) => {
+    const d = document.createElement("div");
+    d.className = "cell";
+    d.setAttribute("role", "gridcell");
+    if (i === 12) {
+      d.classList.add("free");
+      d.textContent = "FREE";
+    } else {
+      d.textContent = text.replace(/\//g, "/​"); // allow line breaks after slashes
+      d.tabIndex = 0;
+      if (marks.has(i)) d.classList.add("marked");
+      d.setAttribute("aria-pressed", String(marks.has(i)));
+      d.onclick = () => toggle(i);
+      d.onkeydown = e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); toggle(i); } };
+    }
+    if (winning.has(i)) d.classList.add("win");
+    boardEl.appendChild(d);
+  });
+
+  fitText();
+  bannerEl.hidden = bingos === 0;
+  bannerEl.textContent = bingos > 1 ? `BINGO ×${bingos}!` : "BINGO!";
+}
+
+// Shrink the font in any box whose text doesn't fit.
+function fitText() {
+  boardEl.querySelectorAll(".cell:not(.free)").forEach(c => {
+    c.style.fontSize = "";
+    let size = parseFloat(getComputedStyle(c).fontSize);
+    while ((c.scrollHeight > c.clientHeight || c.scrollWidth > c.clientWidth) && size > 6.5) {
+      size -= 0.5;
+      c.style.fontSize = size + "px";
+    }
+  });
+}
+let resizeTimer;
+window.addEventListener("resize", () => { clearTimeout(resizeTimer); resizeTimer = setTimeout(fitText, 100); });
+if (document.fonts) document.fonts.ready.then(fitText);
+
+function toggle(i) {
+  const m = marksFor(state.player);
+  const at = m.indexOf(i);
+  at === -1 ? m.push(i) : m.splice(at, 1);
+  save();
+  renderBoard();
+}
+
+document.getElementById("reset").onclick = () => {
+  if (confirm(`Clear ${PLAYERS[state.player]}'s board?`)) {
+    state.marks[SEED + "|" + state.player] = [];
+    save(); renderBoard();
+  }
+};
+
+function render() { renderPlayers(); renderBoard(); }
+
+if (LINES.length < 24) {
+  boardEl.outerHTML = `<p style="text-align:center">Add at least 24 lines to LINES (you have ${LINES.length}).</p>`;
+} else {
+  render();
+}
+</script>
+</body>
+</html>
