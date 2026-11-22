@@ -101,6 +101,74 @@
   }
   .banner[hidden] { display: none; }
 
+  /* ---------- The extremely dignified celebration ---------- */
+  .party {
+    position: fixed; inset: 0; z-index: 50; overflow: hidden;
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    background: rgba(30, 8, 2, 0.55);
+    animation: strobe 0.25s steps(1) infinite;
+    cursor: pointer; text-align: center; padding: 24px;
+  }
+  .party[hidden] { display: none; }
+  @keyframes strobe {
+    0%   { background: rgba(202, 83, 16, 0.7); }
+    25%  { background: rgba(251, 186, 114, 0.7); }
+    50%  { background: rgba(143, 37, 12, 0.7); }
+    75%  { background: rgba(255, 247, 238, 0.6); }
+  }
+  body.shake main { animation: shake 0.12s linear infinite; }
+  @keyframes shake {
+    0% { transform: translate(0,0) rotate(0); }
+    25% { transform: translate(-6px,4px) rotate(-2deg); }
+    50% { transform: translate(5px,-5px) rotate(2deg); }
+    75% { transform: translate(-4px,-3px) rotate(-1deg); }
+  }
+
+  .party .bird {
+    font-size: 9rem; line-height: 1; position: relative; z-index: 2;
+    animation: birdspin 0.9s cubic-bezier(.5,-0.6,.5,1.6) infinite;
+    filter: drop-shadow(0 6px 0 #1E0802);
+  }
+  @keyframes birdspin {
+    0%   { transform: rotate(0) scale(1); }
+    25%  { transform: rotate(25deg) scale(1.3) translateY(-20px); }
+    50%  { transform: rotate(-360deg) scale(0.8); }
+    75%  { transform: rotate(-390deg) scale(1.5) scaleX(-1); }
+    100% { transform: rotate(-360deg) scale(1); }
+  }
+
+  .party .word { position: relative; z-index: 2; display: flex; gap: 2px; margin-top: 8px; }
+  .party .word span {
+    font-family: "Instrument Serif", serif; font-style: italic;
+    font-size: clamp(4rem, 22vw, 7rem); line-height: 1; color: #FFF7EE;
+    -webkit-text-stroke: 2px #1E0802; text-shadow: 5px 5px 0 #8F250C;
+    display: inline-block; animation: hop 0.5s ease-in-out infinite alternate;
+  }
+  @keyframes hop {
+    from { transform: translateY(12px) rotate(-12deg) scale(0.9); }
+    to   { transform: translateY(-18px) rotate(14deg) scale(1.15); }
+  }
+
+  .party .msg {
+    position: relative; z-index: 2; margin: 14px 0 0; max-width: 320px;
+    font: 800 1.15rem/1.25 "Outfit", sans-serif; color: #1E0802;
+    background: #FBBA72; padding: 10px 14px; border-radius: 14px; border: 3px solid #1E0802;
+    transform: rotate(-3deg); animation: wobble 0.7s ease-in-out infinite alternate;
+  }
+  @keyframes wobble { to { transform: rotate(3deg) scale(1.05); } }
+  .party .dismiss {
+    position: relative; z-index: 2; margin-top: 18px;
+    font: 600 0.8rem "Outfit", sans-serif; color: #FFF7EE; opacity: 0.85;
+  }
+
+  .confetto {
+    position: absolute; top: -12vh; z-index: 1; pointer-events: none; line-height: 1;
+    animation: fall linear forwards;
+  }
+  @keyframes fall {
+    to { transform: translate(var(--dx), 125vh) rotate(var(--spin)); }
+  }
+
   .actions { display: flex; justify-content: center; margin-top: 18px; }
   .actions button {
     font: 600 0.85rem "Outfit", sans-serif; color: var(--muted);
@@ -124,10 +192,17 @@
   <div class="actions"><button id="reset" type="button">Clear my board</button></div>
 </main>
 
+<div class="party" id="party" hidden role="dialog" aria-label="Bingo celebration">
+  <div class="bird">🦃</div>
+  <div class="word" aria-label="BINGO"></div>
+  <p class="msg" id="partyMsg"></p>
+  <p class="dismiss">tap anywhere to return to reality</p>
+</div>
+
 <script>
 /* ============ EDIT THESE ============ */
 // The three players. Each gets their own shuffled board.
-const PLAYERS = ["Person 1", "Person 2", "Person 3"];
+const PLAYERS = ["Cailin", "Jakob", "Dad"];
 
 // Your bingo lines (need at least 24). Each board picks 24 of these.
 const LINES = [
@@ -324,6 +399,7 @@ function renderBoard() {
   fitText();
   bannerEl.hidden = bingos === 0;
   bannerEl.textContent = bingos > 1 ? `BINGO ×${bingos}!` : "BINGO!";
+  return bingos;
 }
 
 // Shrink the font in any box whose text doesn't fit.
@@ -341,22 +417,137 @@ let resizeTimer;
 window.addEventListener("resize", () => { clearTimeout(resizeTimer); resizeTimer = setTimeout(fitText, 100); });
 if (document.fonts) document.fonts.ready.then(fitText);
 
+let lastBingos = 0;
 function toggle(i) {
   const m = marksFor(state.player);
   const at = m.indexOf(i);
   at === -1 ? m.push(i) : m.splice(at, 1);
   save();
-  renderBoard();
+  const bingos = renderBoard();
+  if (bingos > lastBingos) celebrate();
+  lastBingos = bingos;
+}
+
+/* ================= CELEBRATION ================= */
+const PARTY_MESSAGES = [
+  "GOBBLE GOBBLE, BABY",
+  "GG claps at your win",
+  "Congratulations, Big Boy.",
+  "Hidden genius, at your service",
+  "Stuffing-level genius detected",
+  "Charlie didn't shower but YOU won",
+  "This is the REAL southern food",
+  "Bigger win than Jakob at the turkey trot",
+  "Read this out loud. Do it. Now.",
+  "This will be brought up for years, like the pizza incident",
+  "GG is giggling at your success",
+];
+const PARTY_EMOJI = ["🦃","🦃","🦃","🥧","🌽","🍗","🦞","🥔","🍂","🏈","🧩","🍕","🔥","🎺","💅","🫃","🐟","🎉"];
+
+const partyEl = document.getElementById("party");
+const partyMsg = document.getElementById("partyMsg");
+const partyWord = partyEl.querySelector(".word");
+let rainTimer, partyTimeout;
+
+function celebrate() {
+  partyWord.innerHTML = "";
+  "BINGO".split("").forEach((ch, i) => {
+    const s = document.createElement("span");
+    s.textContent = ch;
+    s.style.animationDelay = (i * 0.09) + "s";
+    partyWord.appendChild(s);
+  });
+  partyMsg.textContent = PARTY_MESSAGES[Math.floor(Math.random() * PARTY_MESSAGES.length)];
+  partyEl.hidden = false;
+  document.body.classList.add("shake");
+  gobble();
+  try { navigator.vibrate && navigator.vibrate([120, 60, 120, 60, 400]); } catch {}
+
+  let n = 0;
+  clearInterval(rainTimer);
+  rainTimer = setInterval(() => {
+    for (let k = 0; k < 4; k++) dropEmoji();
+    if (++n > 40) clearInterval(rainTimer);
+  }, 90);
+  clearTimeout(partyTimeout);
+  partyTimeout = setTimeout(endParty, 7000);
+}
+
+function dropEmoji() {
+  const e = document.createElement("div");
+  e.className = "confetto";
+  e.textContent = PARTY_EMOJI[Math.floor(Math.random() * PARTY_EMOJI.length)];
+  e.style.left = (Math.random() * 100) + "vw";
+  e.style.fontSize = (1.5 + Math.random() * 3.5) + "rem";
+  e.style.setProperty("--dx", (Math.random() * 120 - 60) + "px");
+  e.style.setProperty("--spin", (Math.random() * 1440 - 720) + "deg");
+  e.style.animationDuration = (1.6 + Math.random() * 2.2) + "s";
+  e.addEventListener("animationend", () => e.remove());
+  partyEl.appendChild(e);
+}
+
+function endParty() {
+  clearInterval(rainTimer);
+  clearTimeout(partyTimeout);
+  partyEl.hidden = true;
+  document.body.classList.remove("shake");
+  partyEl.querySelectorAll(".confetto").forEach(e => e.remove());
+}
+partyEl.addEventListener("click", endParty);
+
+// A synthesized, deeply unconvincing turkey gobble followed by a sad kazoo fanfare.
+let audioCtx;
+function gobble() {
+  try {
+    audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
+    const ctx = audioCtx, t0 = ctx.currentTime;
+    const out = ctx.createGain(); out.gain.value = 0.18; out.connect(ctx.destination);
+
+    // Gobble: 3 bursts of warbly sawtooth
+    for (let b = 0; b < 3; b++) {
+      const start = t0 + b * 0.22;
+      const osc = ctx.createOscillator(), lfo = ctx.createOscillator();
+      const lfoGain = ctx.createGain(), g = ctx.createGain();
+      osc.type = "sawtooth";
+      osc.frequency.setValueAtTime(520 - b * 40, start);
+      osc.frequency.exponentialRampToValueAtTime(260, start + 0.18);
+      lfo.frequency.value = 38; lfoGain.gain.value = 120;
+      lfo.connect(lfoGain).connect(osc.frequency);
+      g.gain.setValueAtTime(0.0001, start);
+      g.gain.exponentialRampToValueAtTime(1, start + 0.02);
+      g.gain.exponentialRampToValueAtTime(0.0001, start + 0.19);
+      osc.connect(g).connect(out);
+      osc.start(start); lfo.start(start); osc.stop(start + 0.2); lfo.stop(start + 0.2);
+    }
+    // Kazoo fanfare: da da da DAAAA (slightly off-key on purpose)
+    const notes = [[523, 0.12], [523, 0.12], [523, 0.12], [698, 0.55]];
+    let t = t0 + 0.8;
+    notes.forEach(([f, d]) => {
+      const osc = ctx.createOscillator(), vib = ctx.createOscillator();
+      const vibGain = ctx.createGain(), g = ctx.createGain();
+      osc.type = "square";
+      osc.frequency.value = f * (1 + (Math.random() - 0.5) * 0.03);
+      vib.frequency.value = 7; vibGain.gain.value = 9;
+      vib.connect(vibGain).connect(osc.frequency);
+      g.gain.setValueAtTime(0.0001, t);
+      g.gain.exponentialRampToValueAtTime(0.6, t + 0.02);
+      g.gain.setValueAtTime(0.6, t + d - 0.04);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + d);
+      osc.connect(g).connect(out);
+      osc.start(t); vib.start(t); osc.stop(t + d); vib.stop(t + d);
+      t += d + 0.04;
+    });
+  } catch {}
 }
 
 document.getElementById("reset").onclick = () => {
   if (confirm(`Clear ${PLAYERS[state.player]}'s board?`)) {
     state.marks[SEED + "|" + state.player] = [];
-    save(); renderBoard();
+    save(); lastBingos = renderBoard();
   }
 };
 
-function render() { renderPlayers(); renderBoard(); }
+function render() { renderPlayers(); lastBingos = renderBoard(); }
 
 if (LINES.length < 24) {
   boardEl.outerHTML = `<p style="text-align:center">Add at least 24 lines to LINES (you have ${LINES.length}).</p>`;
